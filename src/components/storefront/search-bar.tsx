@@ -7,7 +7,9 @@ import { Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-export function SearchBar({ className, autoFocus }: { className?: string; autoFocus?: boolean }) {
+type SearchBarProps = { className?: string; autoFocus?: boolean };
+
+function SearchBarInner({ className, autoFocus }: SearchBarProps) {
   const router = useRouter();
   const params = useSearchParams();
   const [value, setValue] = React.useState(params.get('q') ?? '');
@@ -52,5 +54,25 @@ export function SearchBar({ className, autoFocus }: { className?: string; autoFo
         </button>
       )}
     </form>
+  );
+}
+/**
+ * useSearchParams() opts a component out of static prerendering unless it sits
+ * inside a Suspense boundary. The boundary lives here rather than at each call
+ * site so no page can forget it — a missing one fails the production build, but
+ * only on routes Next decides to prerender, which made it easy to miss locally.
+ */
+export function SearchBar(props: SearchBarProps) {
+  return (
+    <React.Suspense
+      fallback={
+        <div
+          aria-hidden
+          className={cn('h-10 w-full rounded-md border border-input bg-background', props.className)}
+        />
+      }
+    >
+      <SearchBarInner {...props} />
+    </React.Suspense>
   );
 }

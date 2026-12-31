@@ -175,7 +175,7 @@ function FilterBody({ facets, categories }: FilterProps) {
 }
 
 /** Desktop rail. */
-export function CatalogFilters(props: FilterProps & { className?: string }) {
+function CatalogFiltersInner(props: FilterProps & { className?: string }) {
   const { className, ...rest } = props;
   return (
     <aside className={cn('hidden lg:block', className)}>
@@ -187,7 +187,7 @@ export function CatalogFilters(props: FilterProps & { className?: string }) {
 }
 
 /** Mobile trigger — lives inside the results toolbar so it is thumb-reachable. */
-export function CatalogFiltersMobile(props: FilterProps) {
+function CatalogFiltersMobileInner(props: FilterProps) {
   const { activeCount } = useFilterState();
 
   return (
@@ -212,5 +212,26 @@ export function CatalogFiltersMobile(props: FilterProps) {
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+/**
+ * useSearchParams() opts a component out of static prerendering unless it sits
+ * inside a Suspense boundary. The boundary lives here rather than at each call
+ * site so no page can forget it — a missing one fails the production build, but
+ * only on routes Next decides to prerender, which made it easy to miss locally.
+ */
+export function CatalogFilters(props: FilterProps & { className?: string }) {
+  return (
+    <React.Suspense fallback={<aside aria-hidden className={props.className} />}>
+      <CatalogFiltersInner {...props} />
+    </React.Suspense>
+  );
+}
+
+export function CatalogFiltersMobile(props: FilterProps) {
+  return (
+    <React.Suspense fallback={<div aria-hidden className="h-10" />}>
+      <CatalogFiltersMobileInner {...props} />
+    </React.Suspense>
   );
 }

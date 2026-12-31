@@ -6,6 +6,18 @@ import { getActor, toDbActor } from '@/lib/auth';
 import { getCategories, getSettings } from '@/lib/data';
 import { getGeneralInquiryUrl } from '@/lib/whatsapp';
 
+/**
+ * Rendered per request, never prerendered at build time.
+ *
+ * Without this, Next decides static-vs-dynamic from whatever environment
+ * happens to be present during `next build`. Building with no DATABASE_URL and
+ * no demo mode makes these pages statically prerenderable, and the resulting
+ * bundle would keep serving that build-time snapshot even after a database is
+ * attached — a signed-in owner would get a cached guest view. Pinning it here
+ * means one build artifact behaves correctly in every environment.
+ */
+export const dynamic = 'force-dynamic';
+
 export default async function StorefrontLayout({
   children,
 }: {

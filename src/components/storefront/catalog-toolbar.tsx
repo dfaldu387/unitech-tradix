@@ -1,5 +1,7 @@
 'use client';
 
+import * as React from 'react';
+
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid, Rows3 } from 'lucide-react';
 
@@ -16,7 +18,9 @@ const SORTS = [
   { value: 'newest', label: 'Newest first' },
 ];
 
-export function CatalogToolbar({ view, sort }: { view: 'grid' | 'table'; sort: string }) {
+type ToolbarProps = { view: 'grid' | 'table'; sort: string };
+
+function CatalogToolbarInner({ view, sort }: ToolbarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -71,5 +75,18 @@ export function CatalogToolbar({ view, sort }: { view: 'grid' | 'table'; sort: s
         ))}
       </div>
     </div>
+  );
+}
+/**
+ * useSearchParams() opts a component out of static prerendering unless it sits
+ * inside a Suspense boundary. The boundary lives here rather than at each call
+ * site so no page can forget it — a missing one fails the production build, but
+ * only on routes Next decides to prerender, which made it easy to miss locally.
+ */
+export function CatalogToolbar(props: ToolbarProps) {
+  return (
+    <React.Suspense fallback={<div aria-hidden className="h-10" />}>
+      <CatalogToolbarInner {...props} />
+    </React.Suspense>
   );
 }
