@@ -50,16 +50,41 @@ export function WhatsAppInquiryModal({
   open, onOpenChange, lines, source, requireBuyerInfo, onSent, title,
 }: Props) {
   const [pending, startTransition] = React.useTransition();
-  const [items, setItems] = React.useState<InquiryLine[]>(lines);
   const [buyer, setBuyer] = React.useState({ name: '', company: '', phone: '', city: '', note: '' });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
 
+  /**
+   * Only the buyer's own edits are state, keyed by product.
+   *
+   * The products themselves are read from `lines` on every render and never
+   * copied into state. Copying them was unsafe on two counts. Next reuses a
+   * component instance when only a route parameter changes, so moving from
+   * /products/a to /products/b keeps this modal mounted and its state would
+   * still describe product a. And `lines` is a fresh array on every parent
+   * render, so an effect that depended on it re-ran constantly and threw away
+   * a quantity the buyer was in the middle of typing.
+   *
+   * Deriving the lines makes the first impossible and the second moot: the
+   * enquiry can only ever name the product the page is currently showing.
+   */
+  const [edits, setEdits] = React.useState<Record<string, { quantity?: number; unit?: Unit }>>({});
+
+  // Clears when the dialog opens — and only then, never on a parent re-render.
   React.useEffect(() => {
-    if (open) {
-      setItems(lines);
-      setErrors({});
-    }
-  }, [open, lines]);
+    if (!open) return;
+    setEdits({});
+    setErrors({});
+  }, [open]);
+
+  const items: InquiryLine[] = lines.map((line) => {
+    const edit = edits[line.product_id];
+    if (!edit) return line;
+    return {
+      ...line,
+      quantity: edit.quantity ?? line.quantity,
+      unit: edit.unit ?? line.unit,
+    };
+  });
 
   const single = items.length === 1;
 
@@ -147,20 +172,23 @@ export function WhatsAppInquiryModal({
                       value={item.quantity}
                       onChange={(e) => {
                         const v = Number(e.target.value);
-                        setItems((prev) =>
-                          prev.map((p, i) =>
-                            i === idx ? { ...p, quantity: Number.isFinite(v) ? v : 1 } : p,
-                          ),
-                        );
+                        setEdits((prev) => ({
+                          ...prev,
+                          [item.product_id]: {
+                            ...prev[item.product_id],
+                            quantity: Number.isFinite(v) ? v : 1,
+                          },
+                        }));
                       }}
                     />
                   </div>
                   <Select
                     value={item.unit}
                     onValueChange={(v) =>
-                      setItems((prev) =>
-                        prev.map((p, i) => (i === idx ? { ...p, unit: v as Unit } : p)),
-                      )
+                      setEdits((prev) => ({
+                        ...prev,
+                        [item.product_id]: { ...prev[item.product_id], unit: v as Unit },
+                      }))
                     }
                   >
                     <SelectTrigger className="w-[104px]">
