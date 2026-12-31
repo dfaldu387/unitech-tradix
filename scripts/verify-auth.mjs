@@ -4,39 +4,14 @@
  * authorization by POSTing actions directly — bypassing the UI entirely, which
  * is exactly what an attacker would do.
  */
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { discoverActions, loadEnvFiles, signIn as formSignIn } from './lib/next-actions.mjs';
 
-for (const f of ['.env.local', '.env']) {
-  if (!existsSync(f)) continue;
-  for (const raw of readFileSync(f, 'utf8').split('\n')) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const eq = line.indexOf('=');
-    if (eq === -1) continue;
-    const k = line.slice(0, eq).trim();
-    if (!(k in process.env)) process.env[k] = line.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
-  }
-}
+loadEnvFiles();
 const BASE = process.argv[2] || 'http://localhost:3000';
 const results = [];
 const rec = (n, p, d = '') => results.push({ name: n, pass: p, detail: d });
 
-/**
- * Server Action ids are content hashes; the build's manifest lists ids but not
- * export names. The client chunks carry both, in the createServerReference call
- * that Next emits for each action, so the name->id map is read from there.
- */
-const ACTION = {};
-for (const file of readdirSync('.next/static/chunks', { recursive: true })) {
-  if (typeof file !== 'string' || !file.endsWith('.js')) continue;
-  const src = readFileSync(join('.next/static/chunks', file), 'utf8');
-  for (const m of src.matchAll(
-    /createServerReference\)\("([0-9a-f]{40,42})"[^)]*?,\s*"([A-Za-z_$][\w$]*)"/g,
-  )) {
-    ACTION[m[2]] = m[1];
-  }
-}
+const ACTION = discoverActions();
 
 async function callAction(name, args, cookie = '', path = '/admin') {
   const id = ACTION[name];
@@ -58,22 +33,7 @@ console.log(`\n  \x1b[1mAuthentication and Server Action authorization\x1b[0m\n`
 /* ---- sign in ----------------------------------------------------------- */
 console.log('  \x1b[1mSign-in (scrypt against user_roles)\x1b[0m');
 
-/**
- * Sign in the way a browser does with JavaScript disabled: a multipart form POST
- * carrying the `$ACTION_ID_<id>` field. (The `Next-Action` header belongs to the
- * RSC call path and expects Next's own encoded argument list, not a bare form.)
- */
-async function signIn(email, password) {
-  const fd = new FormData();
-  fd.set(`$ACTION_ID_${ACTION['signIn']}`, '');
-  fd.set('email', email);
-  fd.set('password', password);
-  const r = await fetch(`${BASE}/login`, { method: 'POST', body: fd, redirect: 'manual' });
-  const body = await r.text();
-  const cookies = (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]);
-  const session = cookies.find((c) => c.startsWith('utx_session=') && c.length > 'utx_session='.length);
-  return { body, session, status: r.status };
-}
+const signIn = (email, password) => formSignIn(BASE, ACTION, email, password);
 
 {
   const { session } = await signIn('owner@unitechtradex.com', 'Owner@12345');
@@ -158,10 +118,33 @@ const pg = (await import('pg')).default;
 const dbUrl = process.env.ADMIN_DATABASE_URL || process.env.DATABASE_URL;
 const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
 const { rows: prow } = await pool.query(
-  "select id from products where slug = 'unitech-lohy-7018-3-15mm'");
-await pool.end();
+  `select id, stock_status, stock_qty
+     from products where slug = 'unitech-lohy-7018-3-15mm'`);
 const pid = prow[0]?.id;
 if (!pid) { console.error('  Seed data missing — run: npm run db:seed'); process.exit(1); }
+
+/**
+ * This suite writes for real: it has to, because the point is to prove the
+ * authorization path all the way into Postgres. Remember the row as found so
+ * it can be put back afterwards — otherwise the mutations leak into the next
+ * suite, where a stock count asserted against the seed quietly goes wrong.
+ */
+const ORIGINAL_STOCK = { status: prow[0].stock_status, qty: prow[0].stock_qty };
+const PROBE_COMPANY = 'Test Fabricators';
+
+async function restoreDatabase() {
+  try {
+    await pool.query(
+      'update products set stock_status = $1, stock_qty = $2 where id = $3',
+      [ORIGINAL_STOCK.status, ORIGINAL_STOCK.qty, pid],
+    );
+    await pool.query('delete from inquiries where buyer_company = $1', [PROBE_COMPANY]);
+  } catch (e) {
+    console.log(`  \x1b[33mcleanup failed: ${e.message}\x1b[0m`);
+  } finally {
+    await pool.end();
+  }
+}
 
 const stockArgs = [{ id: pid, stock_status: 'low_stock', stock_qty: 42 }];
 await expectAllowed('warehouse updates stock',          'updateStock', stockArgs, global.WH_COOKIE, '/admin/stock');
@@ -185,7 +168,7 @@ console.log('\n  \x1b[1mSilent lead capture (anonymous, RLS insert-only)\x1b[0m'
 {
   const args = [{
     items: [{ product_id: pid, quantity: 500, unit: 'kg' }],
-    buyer: { name: 'Rakesh Gondaliya', company: 'Test Fabricators', city: 'Rajkot', phone: '9825011111', note: '' },
+    buyer: { name: 'Verification Probe', company: PROBE_COMPANY, city: 'Rajkot', phone: '9000000001', note: '' },
     source: 'rfq_cart',
   }];
   const { body } = await callAction('initiateWhatsAppInquiry', args, '', '/products/unitech-lohy-7018-3-15mm');
@@ -197,9 +180,12 @@ console.log('\n  \x1b[1mSilent lead capture (anonymous, RLS insert-only)\x1b[0m'
   // The lead must now be visible to the owner, and only to the owner.
   const ownerView = await fetch(`${BASE}/admin/inquiries`, { headers: { cookie: global.OWNER_COOKIE } });
   const ownerBody = await ownerView.text();
-  rec('the lead appears in the owner pipeline', ownerBody.includes('Test Fabricators'), '');
+  rec('the lead appears in the owner pipeline', ownerBody.includes(PROBE_COMPANY), '');
   rec('it is logged as WhatsApp Initiated', /WhatsApp Initiated/.test(ownerBody), '');
 }
+
+/* ---- leave the database as we found it ---------------------------------- */
+await restoreDatabase();
 
 /* ---- summary ------------------------------------------------------------ */
 const pad = Math.max(...results.map((r) => r.name.length));

@@ -37,25 +37,45 @@ without a real one.
 
 With `DATABASE_URL` unset the app serves the same 12 SKUs from an in-memory
 store, so `npm run dev` works on a clean checkout. Sign-in is disabled in that
-mode — use the Demo Role Switcher instead.
+mode: there is nowhere to verify a password. To browse the portal without a
+database, set `NEXT_PUBLIC_DEMO_MODE=true` and use the Demo Role Switcher.
 
 ---
 
 ## Signing in
 
-| Role | Email | Password | Can do |
-|---|---|---|---|
-| Owner | `owner@unitechtradex.com` | `Owner@12345` | Everything: pricing, staff, settings, audit, CSV import |
-| Sales | `sales@unitechtradex.com` | `Sales@12345` | Products, specs, pricing, enquiry pipeline |
-| Warehouse | `store@unitechtradex.com` | `Store@12345` | Stock status and quantity only |
-| Buyer | `buyer@deccanfab.in` | `Buyer@12345` | Published catalogue |
+| Role | Email | Password | Lands on | Can do |
+|---|---|---|---|---|
+| Owner | `owner@unitechtradex.com` | `Owner@12345` | `/admin` — Dashboard | Everything: pricing, staff, settings, audit, CSV import |
+| Sales | `sales@unitechtradex.com` | `Sales@12345` | `/admin/inquiries` — Pipeline | Products, specs, pricing, enquiry pipeline |
+| Warehouse | `store@unitechtradex.com` | `Store@12345` | `/admin/stock` — Stock Control | Stock status and quantity only |
+| Buyer | `buyer@deccanfab.in` | `Buyer@12345` | `/` — Storefront | Published catalogue |
 
 > Demo passwords. Change them with `npm run db:passwd <email>` before this is
 > reachable from the internet.
 
-With `NEXT_PUBLIC_DEMO_MODE=true` a **Demo Role Switcher** sits at the bottom of
-every page so a client can flip between roles without credentials. Set it to
-`false` for production — that removes the bypass entirely, not just the UI.
+### Where each role lands
+
+Signing in does not drop everyone on the same screen. `homePathFor(role)` in
+`src/lib/permissions/index.ts` is the single source of truth, used by the
+sign-in redirect, by `/login` when an already-signed-in user opens it, and by
+the **Admin** button in the storefront header — so all three agree.
+
+A landing path is only used if the role still holds the capability that screen
+requires; otherwise it falls back to `/admin`, and then to `/`. Change the role
+matrix and the landing screens follow it instead of bouncing through redirects.
+
+Every screen stays reachable from the sidebar as before — only the opening
+screen differs.
+
+### Demo Role Switcher (off)
+
+`NEXT_PUBLIC_DEMO_MODE=false` is the default. Set it to `true` and a bar pins
+itself to the bottom of every page, letting anyone view the portal as owner,
+sales, warehouse or guest with no password. That is an authentication bypass,
+so it belongs in a sales demo and nowhere else. Switching it off removes the
+bypass itself, not just the bar: `getActor` ignores the cookie and
+`setDemoRole` refuses to write it.
 
 ---
 

@@ -3,17 +3,62 @@
  * End-to-end checks against a running server backed by real Postgres.
  *   node scripts/verify-http.mjs [baseUrl]
  */
+import {
+  SEEDED_LOGINS, discoverActions, loadEnvFiles, signIn,
+} from './lib/next-actions.mjs';
+
+loadEnvFiles();
 const BASE = process.argv[2] || 'http://localhost:3000';
 const results = [];
 const rec = (name, pass, detail = '') => results.push({ name, pass, detail });
 
-const COOKIE = {
-  guest: '',
-  owner: 'utx_demo_role=owner',
-  sales: 'utx_demo_role=sales',
-  warehouse: 'utx_demo_role=warehouse',
-  buyer: 'utx_demo_role=buyer',
-};
+/**
+ * Cookies that put each role on the wire.
+ *
+ * Real sign-in first, so this suite exercises the configuration that actually
+ * ships. The Demo Role Switcher cookie is only a fallback for a server running
+ * with NEXT_PUBLIC_DEMO_MODE=true and no database, where there is no password
+ * to verify against — without that fallback the suite could not run at all on
+ * the in-memory dataset.
+ */
+const COOKIE = { guest: '', owner: '', sales: '', warehouse: '', buyer: '' };
+
+async function authenticate() {
+  let actions = {};
+  try {
+    actions = discoverActions();
+  } catch {
+    /* no build to read; fall through to demo cookies */
+  }
+
+  if (actions['signIn']) {
+    const got = [];
+    for (const [role, [email, password]] of Object.entries(SEEDED_LOGINS)) {
+      try {
+        const { session } = await signIn(BASE, actions, email, password);
+        if (session) {
+          COOKIE[role] = session;
+          got.push(role);
+        }
+      } catch {
+        /* reported below by the count */
+      }
+    }
+    if (got.length === Object.keys(SEEDED_LOGINS).length) {
+      console.log(`  \x1b[2mauth: real sessions for ${got.join(', ')}\x1b[0m`);
+      return 'session';
+    }
+    if (got.length) {
+      console.log(`  \x1b[33mauth: only ${got.join(', ')} could sign in\x1b[0m`);
+    }
+  }
+
+  for (const role of Object.keys(SEEDED_LOGINS)) {
+    if (!COOKIE[role]) COOKIE[role] = `utx_demo_role=${role}`;
+  }
+  console.log('  \x1b[2mauth: Demo Role Switcher cookies (no sign-in available)\x1b[0m');
+  return 'demo';
+}
 
 async function get(path, role = 'guest') {
   const r = await fetch(`${BASE}${path}`, {
@@ -37,6 +82,8 @@ async function contains(path, needle, role, want = true) {
 }
 
 console.log(`\n  \x1b[1mHTTP suite — ${BASE}\x1b[0m  \x1b[2m(Postgres-backed)\x1b[0m\n`);
+const AUTH_MODE = await authenticate();
+console.log('');
 
 /* ---- public routes ----------------------------------------------------- */
 console.log('  \x1b[1mPublic routes\x1b[0m');
@@ -98,6 +145,28 @@ for (const [role, expected] of Object.entries(EXPECT)) {
   rec(`  matrix: ${role}`, ok, ok ? '' : `got ${got.join(',')} want ${expected.join(',')}`);
   console.log(`  ${ok ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${role.padEnd(9)}` +
               got.map((g, i) => `\x1b[${g === expected[i] ? '2' : '31'}m${String(g).padStart(10)}\x1b[0m`).join(''));
+}
+
+/* ---- role landing screens ---------------------------------------------- */
+if (AUTH_MODE === 'session') {
+  console.log('\n  \x1b[1mRole landing screens\x1b[0m  \x1b[2m(where /login sends a signed-in user)\x1b[0m');
+  const LANDING = {
+    owner: '/admin',
+    sales: '/admin/inquiries',
+    warehouse: '/admin/stock',
+    buyer: '/',
+  };
+  for (const [role, want] of Object.entries(LANDING)) {
+    const r = await fetch(`${BASE}/login`, {
+      headers: { cookie: COOKIE[role] },
+      redirect: 'manual',
+    });
+    // Buyer holds no admin.access, so /login renders the form rather than
+    // redirecting — their landing screen is the storefront by definition.
+    const got = r.status === 307 || r.status === 302 ? r.headers.get('location') : '/';
+    const path = got?.startsWith('http') ? new URL(got).pathname : got;
+    rec(`  ${role.padEnd(9)} lands on ${want}`, path === want, `got ${path}`);
+  }
 }
 
 /* ---- admin content gating ---------------------------------------------- */

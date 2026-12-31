@@ -129,6 +129,40 @@ export function isStaff(role: Role | null | undefined): boolean {
   return role === 'owner' || role === 'sales' || role === 'warehouse';
 }
 
+/* -------------------------------------------------------------------------- */
+/* Landing screen per role                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The screen a role is dropped on after signing in, and the screen the "Admin"
+ * button in the storefront header points at.
+ *
+ * Each entry names the capability its destination requires, and `homePathFor`
+ * re-checks it. That is not ceremony: the route guards below redirect anyone
+ * without the capability back to /admin, so a landing path that drifts out of
+ * step with the role matrix would produce a redirect bounce on every sign-in
+ * rather than an obvious error. Checking here turns that into a quiet fallback.
+ */
+const ROLE_HOME: Record<Role, { href: string; capability: Capability }> = {
+  // Runs the business: the dashboard is the summary of everything they own.
+  owner: { href: '/admin', capability: 'admin.access' },
+  // Lives in the pipeline — a new WhatsApp lead is the thing they act on.
+  sales: { href: '/admin/inquiries', capability: 'inquiry.view' },
+  // Store manager: stock status and quantity is the whole job.
+  warehouse: { href: '/admin/stock', capability: 'stock.update' },
+  // Not staff: the catalogue is their portal.
+  buyer: { href: '/', capability: 'catalog.view' },
+  guest: { href: '/', capability: 'catalog.view' },
+};
+
+export function homePathFor(role: Role | null | undefined): string {
+  const effective: Role = role ?? 'guest';
+  const home = ROLE_HOME[effective];
+  if (home && can(effective, home.capability)) return home.href;
+  if (can(effective, 'admin.access')) return '/admin';
+  return '/';
+}
+
 /** Thrown by `assertCan`; the Server Action wrapper turns it into a clean result. */
 export class PermissionError extends Error {
   readonly capability: Capability;

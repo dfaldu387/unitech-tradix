@@ -6,7 +6,7 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { LoginForm } from '@/components/login-form';
 import { Logo } from '@/components/storefront/logo';
 import { getActor } from '@/lib/auth';
-import { isStaff, ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/lib/permissions';
+import { can, homePathFor, ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/lib/permissions';
 import { isDemoMode, isDbConfigured } from '@/lib/config';
 import { STAFF_ROLES } from '@/lib/types';
 
@@ -15,9 +15,22 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+/**
+ * Rendered per request, never prerendered at build time.
+ *
+ * This page reads the caller's session to send an already-signed-in user
+ * straight to their own screen. With no DATABASE_URL and no demo mode present
+ * during `next build`, getActor() never touches cookies, Next judges the page
+ * static, and that redirect is baked away — a signed-in owner would be shown
+ * the sign-in form forever. The layouts are pinned for the same reason; this
+ * page sits outside both of them, so it needs its own.
+ */
+export const dynamic = 'force-dynamic';
+
 export default async function LoginPage() {
   const actor = await getActor();
-  if (isStaff(actor.role)) redirect('/admin');
+  // Already signed in: skip the form and go straight to this role's screen.
+  if (can(actor.role, 'admin.access')) redirect(homePathFor(actor.role));
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
