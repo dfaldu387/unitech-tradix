@@ -10,7 +10,7 @@ import { findUserForLogin, recordLogin } from '@/lib/data';
 import { fakeVerify, verifyPassword } from '@/lib/auth/password';
 import { clearSessionCookie, setSessionCookie } from '@/lib/auth/session';
 import { DEMO_ROLE_COOKIE } from '@/lib/auth';
-import { isStaff } from '@/lib/permissions';
+import { homePathFor } from '@/lib/permissions';
 import type { ActionResult } from '@/lib/types';
 
 const credentials = z.object({
@@ -60,8 +60,9 @@ export async function signIn(
   if (!isDbConfigured) {
     return {
       ok: false,
-      error:
-        'Sign-in needs a Postgres database. This build is running on demo data — use the Demo Role Switcher at the bottom of the screen to view the portal as Owner, Sales or Warehouse.',
+      error: isDemoMode
+        ? 'Sign-in needs a Postgres database. This build is running on demo data — use the Demo Role Switcher at the bottom of the screen to view the portal as Owner, Sales or Warehouse.'
+        : 'Sign-in needs a Postgres database, and none is configured. Set DATABASE_URL and run `npm run setup`.',
     };
   }
 
@@ -88,7 +89,9 @@ export async function signIn(
     }
 
     revalidatePath('/', 'layout');
-    return { ok: true, data: { redirectTo: isStaff(user.role) ? '/admin' : '/' } };
+    // Role decides the screen, not a generic /admin: sales opens on the
+    // inquiry pipeline, warehouse on stock control, owner on the dashboard.
+    return { ok: true, data: { redirectTo: homePathFor(user.role) } };
   } catch (err) {
     // Without this the sign-in form shows an opaque 500 and the reason is
     // buried in the server log. Log the cause, show something actionable.

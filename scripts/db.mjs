@@ -224,13 +224,35 @@ async function reset() {
     client.release();
   }
 
+  // The grants are gone with the schema, so 0003 must run again. Its password
+  // normally comes from APP_DB_PASSWORD, but when DATABASE_URL already points
+  // at unitech_app the same secret is sitting right there — use it, rather
+  // than completing a "successful" reset that leaves the app with no access.
   if (needsAppRole && !process.env.APP_DB_PASSWORD) {
-    console.log(c.yellow('\n  unitech_app exists but APP_DB_PASSWORD is not set,'));
-    console.log(c.yellow('  so its grants were not restored. Run:'));
-    console.log(c.dim('    APP_DB_PASSWORD=<secret> npm run db:approle\n'));
+    const recovered = appPasswordFromUrl(process.env.DATABASE_URL);
+    if (recovered) {
+      process.env.APP_DB_PASSWORD = recovered;
+      console.log(c.dim('  restoring unitech_app grants (password from DATABASE_URL)'));
+    } else {
+      console.log(c.yellow('\n  unitech_app exists but APP_DB_PASSWORD is not set,'));
+      console.log(c.yellow('  so its grants were NOT restored and the app will fail to read.'));
+      console.log(c.dim('    APP_DB_PASSWORD=<secret> npm run db:approle\n'));
+    }
   }
   await migrate({ includeOptional: needsAppRole && Boolean(process.env.APP_DB_PASSWORD) });
   await seed();
+}
+
+/** The unitech_app password out of a connection URL, when it is that role's. */
+function appPasswordFromUrl(url) {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    if (decodeURIComponent(u.username) !== 'unitech_app') return null;
+    return decodeURIComponent(u.password) || null;
+  } catch {
+    return null;
+  }
 }
 
 /* -------------------------------- status --------------------------------- */
@@ -258,11 +280,26 @@ async function status() {
           'select current_user as name, rolsuper from pg_roles where rolname = current_user',
         );
         const su = rows[0]?.rolsuper;
-        console.log(`  ${c.bold('app as')}   ${rows[0]?.name}  ${
-          su
-            ? c.yellow('SUPERUSER — RLS is BYPASSED; see db/migrations/0003_app_role.sql')
-            : c.green('non-superuser — RLS enforced')
-        }`);
+
+        // Being a non-superuser is only half the story: `drop schema public
+        // cascade` takes every grant with it, leaving a role that looks
+        // correct here and cannot read a single row. Prove the access.
+        let reads = true;
+        let readErr = '';
+        try {
+          await appPool.query('select 1 from products limit 1');
+        } catch (e) {
+          reads = false;
+          readErr = e.message;
+        }
+
+        const verdict = su
+          ? c.yellow('SUPERUSER — RLS is BYPASSED; see db/migrations/0003_app_role.sql')
+          : reads
+            ? c.green('non-superuser — RLS enforced')
+            : c.red('non-superuser but has NO GRANTS — run npm run db:approle');
+        console.log(`  ${c.bold('app as')}   ${rows[0]?.name}  ${verdict}`);
+        if (!reads) console.log(`             ${c.dim(readErr)}`);
       } catch (e) {
         console.log(`  ${c.bold('app as')}   ${c.red('cannot connect: ' + e.message)}`);
       } finally {

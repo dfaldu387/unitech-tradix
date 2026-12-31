@@ -12,7 +12,7 @@ import {
 import { Logo } from './logo';
 import { RfqCartButton } from './rfq-drawer';
 import { SearchBar } from './search-bar';
-import { isStaff } from '@/lib/permissions';
+import { homePathFor, isStaff } from '@/lib/permissions';
 import { formatPhoneForDisplay } from '@/lib/whatsapp';
 import type { Actor } from '@/lib/auth';
 import type { CategoryWithCount, SiteSettings } from '@/lib/types';
@@ -27,6 +27,9 @@ export function SiteHeader({
   actor: Actor;
 }) {
   const staff = isStaff(actor.role);
+  // Same destination the sign-in redirect uses, so the header never sends a
+  // warehouse user to a dashboard when their screen is stock control.
+  const adminHref = homePathFor(actor.role);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
@@ -79,7 +82,7 @@ export function SiteHeader({
               ))}
               <div className="my-2 h-px bg-border" />
               <Link
-                href={staff ? '/admin' : '/login'}
+                href={staff ? adminHref : '/login'}
                 className="block rounded-md px-3 py-2 text-sm font-medium hover:bg-secondary"
               >
                 {staff ? 'Admin Portal' : 'Staff Login'}
@@ -125,7 +128,7 @@ export function SiteHeader({
           <RfqCartButton />
           {staff ? (
             <Button asChild size="sm">
-              <Link href="/admin">
+              <Link href={adminHref}>
                 <LayoutDashboard className="h-4 w-4" />
                 <span className="hidden sm:inline">Admin</span>
               </Link>
