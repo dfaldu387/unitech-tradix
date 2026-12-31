@@ -35,7 +35,16 @@ export function ProductActions({
 }: {
   product: ActionProduct;
   requireBuyerInfo: boolean;
-  layout?: 'stacked' | 'inline' | 'compact';
+  /**
+   * `stacked` — two full-width buttons, one above the other. The only layout
+   * that keeps both labels readable in a grid card, where a row of
+   * "Inquire on WhatsApp" + "Add to RFQ Cart" needs about 340px and gets 310.
+   * `compact` — one short row for a table cell.
+   *
+   * There was an `inline` in between. It is gone because it could not fit: it
+   * ran the second button off the edge of every card in the catalogue.
+   */
+  layout?: 'stacked' | 'compact';
   className?: string;
 }) {
   const rfq = useRfq();
@@ -66,7 +75,7 @@ export function ProductActions({
     <>
       <div
         className={cn(
-          'flex gap-2',
+          'flex min-w-0 gap-2',
           layout === 'stacked' ? 'flex-col' : 'flex-row items-center',
           className,
         )}

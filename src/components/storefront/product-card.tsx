@@ -27,7 +27,14 @@ export function ProductCard({
   return (
     <article
       className={cn(
-        'group flex flex-col overflow-hidden rounded-lg border bg-card transition-all duration-200',
+        // `relative` is load-bearing. The title link below stretches an
+        // ::after over the whole card so the card reads as one target, and an
+        // absolutely positioned box is measured against its nearest POSITIONED
+        // ancestor. Without this the overlay escaped the card and sized itself
+        // to <body>, putting an invisible full-page link over the catalogue:
+        // a click on the heading, on a gap, or on the page margin opened
+        // whichever product happened to render last.
+        'group relative flex flex-col overflow-hidden rounded-lg border bg-card transition-all duration-200',
         'hover:-translate-y-0.5 hover:border-steel-300 hover:shadow-lg hover:shadow-steel-900/5',
         className,
       )}
@@ -87,7 +94,7 @@ export function ProductCard({
           {/* relative z-10 keeps the buttons clickable above the card-wide link overlay */}
           <div className="relative z-10">
             <ProductActions
-              layout="inline"
+              layout="stacked"
               requireBuyerInfo={settings.require_buyer_info}
               product={{
                 id: product.id,
