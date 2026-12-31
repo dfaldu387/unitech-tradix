@@ -44,7 +44,7 @@ export function LoginForm() {
           type="email"
           autoComplete="email"
           required
-          placeholder="owner@unitechtradex.com"
+          placeholder="hitesh@unitechtradex.com"
           aria-invalid={!!fieldErrors?.email}
         />
         {fieldErrors?.email?.[0] && (

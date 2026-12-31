@@ -521,7 +521,7 @@ insert into public.site_settings (
   default_price_visibility, show_exact_stock, require_login_for_datasheet,
   require_buyer_info, floating_whatsapp_enabled
 ) values (
-  1, 'Unitech Tradex', '919327882133', 'Hello Unitech Tradex,',
+  1, 'Unitech Tradex', '919426737352', 'Hello Unitech Tradex,',
   true, 'range'::price_visibility,
   false, false,
   false, true

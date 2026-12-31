@@ -452,7 +452,7 @@ export const SEED_PRODUCTS: Product[] = [
 export const SEED_SETTINGS: SiteSettings = {
   id: 1,
   company_name: 'Unitech Tradex',
-  whatsapp_number: '919327882133',
+  whatsapp_number: '919426737352',
   whatsapp_greeting: 'Hello Unitech Tradex,',
   show_prices_publicly: true,
   default_price_visibility: 'range',

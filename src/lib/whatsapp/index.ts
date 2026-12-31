@@ -191,7 +191,7 @@ export function getGeneralInquiryUrl(
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }
 
-/** Pretty display form: +91 93278 82133 */
+/** Pretty display form: +91 94267 37352 */
 export function formatPhoneForDisplay(raw: string | null | undefined): string {
   const d = normalisePhone(raw);
   if (!d) return '';

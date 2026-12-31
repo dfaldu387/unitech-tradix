@@ -92,6 +92,17 @@ async function migrate({ includeOptional = false } = {}) {
     const seen = new Map(applied.map((r) => [r.filename, r.checksum]));
 
     let count = 0;
+    /**
+     * Once one migration is re-applied, every later one must be re-applied too.
+     *
+     * A later file may redefine something an earlier file created — 0004
+     * replaces the audit function from 0001. Re-applying 0001 on its own would
+     * silently put the old version back, because 0004's checksum had not
+     * changed and it would be skipped. Migrations here are idempotent by
+     * design, so replaying the tail is safe and keeps the database equal to
+     * the files on disk rather than to the order they happened to be edited in.
+     */
+    let replayRest = false;
     for (const file of migrationFiles()) {
       // 0003 creates a database role; it needs superuser and is opt-in.
       if (file.startsWith('0003_') && !includeOptional) {
@@ -116,6 +127,9 @@ async function migrate({ includeOptional = false } = {}) {
       if (seen.has(file)) {
         if (seen.get(file) !== checksum) {
           console.log(c.yellow(`  changed ${file} — re-applying (migrations are idempotent)`));
+          replayRest = true;
+        } else if (replayRest) {
+          console.log(c.yellow(`  replay  ${file} — an earlier migration changed`));
         } else {
           console.log(c.dim(`  ok    ${file}`));
           continue;
@@ -157,7 +171,7 @@ async function hashPassword(password) {
 }
 
 const STAFF = [
-  { email: 'owner@unitechtradex.com', full_name: 'Hardik Patel',  role: 'owner',     password: 'Owner@12345' },
+  { email: 'hitesh@unitechtradex.com', full_name: 'Hitesh Shah',   role: 'owner',     password: 'Owner@12345' },
   { email: 'sales@unitechtradex.com', full_name: 'Priya Desai',   role: 'sales',     password: 'Sales@12345' },
   { email: 'store@unitechtradex.com', full_name: 'Mahesh Rathod', role: 'warehouse', password: 'Store@12345' },
   { email: 'buyer@deccanfab.in',      full_name: 'Imran Shaikh',  role: 'buyer',     password: 'Buyer@12345' },

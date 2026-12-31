@@ -36,7 +36,7 @@ console.log('  \x1b[1mSign-in (scrypt against user_roles)\x1b[0m');
 const signIn = (email, password) => formSignIn(BASE, ACTION, email, password);
 
 {
-  const { session } = await signIn('owner@unitechtradex.com', 'Owner@12345');
+  const { session } = await signIn('hitesh@unitechtradex.com', 'Owner@12345');
   rec('owner signs in with the seeded password', Boolean(session),
       session ? 'signed session cookie issued' : 'no cookie');
   global.OWNER_COOKIE = session ?? '';
@@ -57,7 +57,7 @@ const signIn = (email, password) => formSignIn(BASE, ACTION, email, password);
   }
 }
 {
-  const { session } = await signIn('owner@unitechtradex.com', 'WrongPassword1');
+  const { session } = await signIn('hitesh@unitechtradex.com', 'WrongPassword1');
   rec('wrong password issues no session', !session, session ? 'COOKIE ISSUED' : 'refused');
 }
 {
@@ -70,7 +70,7 @@ const signIn = (email, password) => formSignIn(BASE, ACTION, email, password);
   await signIn('nobody-at-all@example.com', 'Whatever123');
   const unknownMs = Date.now() - t0;
   const t1 = Date.now();
-  await signIn('owner@unitechtradex.com', 'WrongPassword1');
+  await signIn('hitesh@unitechtradex.com', 'WrongPassword1');
   const wrongMs = Date.now() - t1;
   const ratio = Math.max(unknownMs, wrongMs) / Math.max(1, Math.min(unknownMs, wrongMs));
   rec('unknown vs wrong password take similar time', ratio < 3,

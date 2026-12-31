@@ -225,7 +225,7 @@ export function WhatsAppInquiryModal({
               error={errors.phone}
               value={buyer.phone}
               onChange={(v) => setBuyer((b) => ({ ...b, phone: v }))}
-              placeholder="+91 93278 82133"
+              placeholder="+91 98765 43210"
               autoComplete="tel"
               inputMode="tel"
             />

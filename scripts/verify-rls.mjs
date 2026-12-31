@@ -121,7 +121,7 @@ await allowed('owner changes a role',                  'owner', "update user_rol
 
 try {
   await asRole('owner', (c) =>
-    c.query("update user_roles set role='sales' where email='owner@unitechtradex.com'"));
+    c.query("update user_roles set role='sales' where email='hitesh@unitechtradex.com'"));
   rec('the last owner cannot be demoted', false, 'DEMOTION SUCCEEDED');
 } catch (e) {
   rec('the last owner cannot be demoted', /last active owner/.test(e.message), e.message.slice(0, 45));
@@ -133,7 +133,7 @@ try {
 await asRole('owner', async (c) => {
   await c.query(
     `insert into audit_logs (actor_email, actor_role, action, entity, entity_label)
-     values ('owner@unitechtradex.com','owner','test.read','product','RLS probe')`);
+     values ('hitesh@unitechtradex.com','owner','test.read','product','RLS probe')`);
   const r = await c.query('select id from audit_logs');
   rec('owner reads the audit log', (r.rowCount ?? 0) > 0, `${r.rowCount} row(s)`);
 });
@@ -148,7 +148,7 @@ for (const [label, sql] of [
     const r = await asRole('owner', async (c) => {
       await c.query(
         `insert into audit_logs (actor_email, actor_role, action, entity, entity_label)
-         values ('owner@unitechtradex.com','owner','test.tamper','product','RLS probe')`);
+         values ('hitesh@unitechtradex.com','owner','test.tamper','product','RLS probe')`);
       return c.query(sql);
     });
     rec(label, (r.rowCount ?? 0) === 0, `${r.rowCount ?? 0} row(s) affected`);
@@ -202,12 +202,12 @@ await selfUpdate('warehouse may NOT reactivate itself',    'is_active', false, '
 
 try {
   const r = await asUser('warehouse', 'store@unitechtradex.com', (c) =>
-    c.query("update user_roles set full_name = 'Hijacked' where email = 'owner@unitechtradex.com'"));
+    c.query("update user_roles set full_name = 'Hijacked' where email = 'hitesh@unitechtradex.com'"));
   rec('warehouse may NOT edit another account', (r.rowCount ?? 0) === 0, `${r.rowCount ?? 0} row(s)`);
 } catch (e) { rec('warehouse may NOT edit another account', true, `blocked: ${e.message.slice(0, 40)}`); }
 
 try {
-  const r = await asUser('owner', 'owner@unitechtradex.com', (c) =>
+  const r = await asUser('owner', 'hitesh@unitechtradex.com', (c) =>
     c.query("update user_roles set full_name = 'Set by owner' where email = 'store@unitechtradex.com'"));
   rec('owner may edit another account', (r.rowCount ?? 0) === 1, `${r.rowCount ?? 0} row(s)`);
 } catch (e) { rec('owner may edit another account', false, e.message.slice(0, 50)); }

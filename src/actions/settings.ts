@@ -15,7 +15,7 @@ const settingsSchema = z.object({
   whatsapp_number: z
     .string()
     .trim()
-    .refine((v) => isValidWhatsAppNumber(v), 'Enter a valid WhatsApp number, e.g. +91 93278 82133.')
+    .refine((v) => isValidWhatsAppNumber(v), 'Enter a valid WhatsApp number, e.g. +91 94267 37352.')
     .transform(normalisePhone),
   whatsapp_greeting: z.string().trim().min(2).max(300),
   show_prices_publicly: z.coerce.boolean(),

@@ -39,8 +39,8 @@ interface DemoDb {
 const DEMO_USERS: UserRecord[] = [
   {
     id: 'b0000000-0000-4000-8000-000000000001',
-    email: 'owner@unitechtradex.com',
-    full_name: 'Hardik Patel',
+    email: 'hitesh@unitechtradex.com',
+    full_name: 'Hitesh Shah',
     role: 'owner',
     is_active: true,
     created_at: '2025-11-02T06:00:00.000Z',
@@ -187,7 +187,7 @@ const DEMO_INQUIRIES: Inquiry[] = [
 const DEMO_AUDIT: AuditLog[] = [
   {
     id: 'a0000000-0000-4000-8000-000000000001',
-    actor_email: 'owner@unitechtradex.com',
+    actor_email: 'hitesh@unitechtradex.com',
     actor_role: 'owner',
     action: 'settings.update',
     entity: 'site_settings',

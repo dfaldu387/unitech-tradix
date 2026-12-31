@@ -174,7 +174,7 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
               <Input
                 id="whatsapp_number"
                 className="tnum"
-                placeholder="+91 93278 82133"
+                placeholder="+91 94267 37352"
                 {...register('whatsapp_number', { required: 'Required.' })}
               />
               <p className="mt-1 text-[11px] text-muted-foreground">

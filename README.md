@@ -46,7 +46,7 @@ database, set `NEXT_PUBLIC_DEMO_MODE=true` and use the Demo Role Switcher.
 
 | Role | Email | Password | Lands on | Can do |
 |---|---|---|---|---|
-| Owner | `owner@unitechtradex.com` | `Owner@12345` | `/admin` — Dashboard | Everything: pricing, staff, settings, audit, CSV import |
+| Owner | `hitesh@unitechtradex.com` | `Owner@12345` | `/admin` — Dashboard | Everything: pricing, staff, settings, audit, CSV import |
 | Sales | `sales@unitechtradex.com` | `Sales@12345` | `/admin/inquiries` — Pipeline | Products, specs, pricing, enquiry pipeline |
 | Warehouse | `store@unitechtradex.com` | `Store@12345` | `/admin/stock` — Stock Control | Stock status and quantity only |
 | Buyer | `buyer@deccanfab.in` | `Buyer@12345` | `/` — Storefront | Published catalogue |

@@ -77,7 +77,7 @@ export async function signIn(base, actions, email, password) {
 
 /** The seeded accounts, by role. Passwords match db/seed.sql. */
 export const SEEDED_LOGINS = {
-  owner: ['owner@unitechtradex.com', 'Owner@12345'],
+  owner: ['hitesh@unitechtradex.com', 'Owner@12345'],
   sales: ['sales@unitechtradex.com', 'Sales@12345'],
   warehouse: ['store@unitechtradex.com', 'Store@12345'],
   buyer: ['buyer@deccanfab.in', 'Buyer@12345'],
