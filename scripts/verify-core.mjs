@@ -186,6 +186,43 @@ t('editableProductFields matches the role matrix', () => {
     { details: true, pricing: true, stock: true, publishing: true });
 });
 
+/* ------------------------- canonical site origin -------------------------- */
+
+/**
+ * A production build must never emit localhost links.
+ *
+ * NEXT_PUBLIC_SITE_URL is inlined at build time, so a deploy whose build
+ * environment lacked it would send every customer a WhatsApp message whose
+ * product link points at their own machine — with nothing on the site looking
+ * wrong. Loaded in a child process because the value is read once at import.
+ */
+{
+  const { execFileSync } = await import('node:child_process');
+  const read = (env) =>
+    execFileSync(
+      process.execPath,
+      ['--input-type=module', '-e',
+       "const c = await import('./src/lib/config.ts'); process.stdout.write(c.SITE_URL);"],
+      { env: { ...process.env, NEXT_PUBLIC_SITE_URL: '', ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+
+  t('a production build never falls back to localhost', () => {
+    const url = read({ NODE_ENV: 'production' });
+    assert.ok(!/localhost|127\.0\.0\.1/.test(url), `production SITE_URL is ${url}`);
+    assert.ok(url.startsWith('https://'), `production SITE_URL must be https, got ${url}`);
+  });
+
+  t('a development build still points at localhost', () => {
+    const url = read({ NODE_ENV: 'development' });
+    assert.ok(url.startsWith('http://localhost'), `development SITE_URL is ${url}`);
+  });
+
+  t('an explicit NEXT_PUBLIC_SITE_URL always wins, trailing slash trimmed', () => {
+    const url = read({ NODE_ENV: 'production', NEXT_PUBLIC_SITE_URL: 'https://example.test/' });
+    assert.equal(url, 'https://example.test');
+  });
+}
+
 /* ------------------------------- report ---------------------------------- */
 console.log(`\n  ${pass} passed, ${fails.length} failed\n`);
 if (fails.length) {

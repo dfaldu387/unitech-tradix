@@ -10,8 +10,26 @@ export const isDbConfigured = Boolean(DATABASE_URL && /^postgres(ql)?:\/\//.test
 
 export const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
+/**
+ * Canonical origin for every absolute link the app emits: product URLs inside
+ * WhatsApp messages, og:image, the sitemap and robots.txt.
+ *
+ * NEXT_PUBLIC_* is inlined at BUILD time, so this is settled by whatever the
+ * build environment happened to have — not by the server that later runs the
+ * bundle. A production build with the variable missing used to fall back to
+ * http://localhost:3000, and nothing anywhere would look broken: the site
+ * renders perfectly and every product link sent to a customer on WhatsApp
+ * quietly points at that customer's own machine.
+ *
+ * So production falls back to the live origin and only a development build is
+ * allowed to point at localhost. Set NEXT_PUBLIC_SITE_URL explicitly when the
+ * site moves to another domain.
+ */
+const PRODUCTION_SITE_URL = 'https://unitech-tradix.dev-build.in';
+
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.NODE_ENV === 'production' ? PRODUCTION_SITE_URL : 'http://localhost:3000')
 ).replace(/\/+$/, '');
 
 export const COMPANY_NAME = process.env.NEXT_PUBLIC_COMPANY_NAME || 'Unitech Tradex';

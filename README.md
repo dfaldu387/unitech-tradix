@@ -245,7 +245,7 @@ Four suites, all runnable against a real database:
 
 | Suite | Checks |
 |---|---|
-| `verify:core` | 27 assertions over `lib/whatsapp` and `lib/permissions` |
+| `verify:core` | 30 assertions over `lib/whatsapp` and `lib/permissions` |
 | `verify:rls` | 37 checks that Postgres refuses what the UI hides — run as the **non-superuser** role, every check rolled back |
 | `verify:http` | Routes, catalogue filters, price visibility, the RBAC route matrix, and price redaction in the raw RSC payload |
 | `verify:auth` | Real scrypt sign-in, cookie shape, account-enumeration timing, forged cookies, and Server Actions POSTed directly with the UI bypassed |
@@ -290,6 +290,15 @@ src/
 2. `SESSION_SECRET` — 32+ random characters. The app refuses to start without it.
 3. `DATABASE_URL` → the `unitech_app` role, not `postgres`. Add `?sslmode=require`.
 4. `ADMIN_DATABASE_URL` → the privileged role, used only by `db:migrate`.
-5. Change all four seeded passwords: `npm run db:passwd <email>`.
-6. `NEXT_PUBLIC_SITE_URL` → the real origin, so WhatsApp messages carry working
-   product links.
+5. Change all four seeded passwords — from **Staff & Roles → Edit** in the
+   portal, or `npm run db:passwd <email>` on the server.
+6. `npm run db:migrate` — on every deploy, before starting the new build.
+7. `NEXT_PUBLIC_SITE_URL` → the real origin. It defaults to
+   `https://unitech-tradix.dev-build.in` in a production build, so set it only
+   when the site moves.
+
+   It is inlined at **build** time, not read at run time, so it has to be right
+   in the environment running `next build`. Get it wrong and nothing looks
+   broken: the site renders perfectly and every product link sent to a customer
+   on WhatsApp points somewhere useless. `npm run verify:core` asserts a
+   production build can never resolve it to localhost.
