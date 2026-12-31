@@ -40,6 +40,7 @@ export const CAPABILITIES = [
   'import.run',            // bulk CSV/JSON import
   'export.run',
   'admin.access',          // may open /admin at all
+  'profile.manage',        // edit one's OWN name, email and password
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -67,6 +68,7 @@ const SALES_CAPS: Capability[] = [
   'inquiry.update',
   'export.run',
   'admin.access',
+  'profile.manage',
 ];
 
 /**
@@ -79,9 +81,12 @@ const WAREHOUSE_CAPS: Capability[] = [
   'catalog.view_draft',
   'stock.update',
   'admin.access',
+  'profile.manage',
 ];
 
-const BUYER_CAPS: Capability[] = ['catalog.view'];
+// A buyer holds profile.manage but not admin.access, so they can own their
+// account without the portal ever opening for them.
+const BUYER_CAPS: Capability[] = ['catalog.view', 'profile.manage'];
 const GUEST_CAPS: Capability[] = ['catalog.view'];
 
 export const ROLE_CAPABILITIES: Record<Role, readonly Capability[]> = {
@@ -202,6 +207,7 @@ function describeCapability(c: Capability): string {
     'import.run': 'run a bulk import',
     'export.run': 'export data',
     'admin.access': 'open the admin portal',
+    'profile.manage': 'change your own account details',
   };
   return map[c] ?? `perform "${c}"`;
 }

@@ -68,6 +68,37 @@ matrix and the landing screens follow it instead of bouncing through redirects.
 Every screen stays reachable from the sidebar as before — only the opening
 screen differs.
 
+### Your profile
+
+Every signed-in person has **Your Profile** in the sidebar (`/admin/profile`),
+where they change their own name, sign-in email and password. Nothing there
+touches a role.
+
+- The **name** saves on its own — asking for a password to correct a typo
+  teaches people to type it into any box that asks.
+- The **email** is the sign-in identity, so changing it costs the current
+  password, and the session cookie is reissued with the new address.
+- The **password** needs the current one, so a stolen session is not enough to
+  take an account over. Saving it stamps `password_changed_at`, and
+  `getActor` then refuses every cookie issued before that instant — so the
+  change signs the person out of every other device while this browser stays
+  in. Sessions are stateless signed cookies, so there is no session table to
+  delete from; the timestamp does the same job.
+
+The Owner additionally gets **Edit** on each row of Staff & Roles, to correct
+someone's name or email and to set a new password when they are locked out —
+which is what `npm run db:passwd` used to be needed for. An Owner cannot set
+their *own* password there; that goes through Your Profile, where the current
+password is required.
+
+> **Why `guard_self_user_update` exists.** `user_roles_touch_login` lets any
+> signed-in user UPDATE their own row — it has to, so recording a sign-in does
+> not need owner rights. A policy chooses *rows*, never *columns*, so that
+> grant covered `role` as much as `last_login_at`. No code wrote it, so the
+> hole was unreachable; a profile form makes it reachable. The trigger in
+> `0004_profile.sql` closes it at the table, where it also holds for `psql`.
+> `npm run verify:rls` proves it both ways.
+
 ### Demo Role Switcher (off)
 
 `NEXT_PUBLIC_DEMO_MODE=false` is the default. Set it to `true` and a bar pins
@@ -215,7 +246,7 @@ Four suites, all runnable against a real database:
 | Suite | Checks |
 |---|---|
 | `verify:core` | 27 assertions over `lib/whatsapp` and `lib/permissions` |
-| `verify:rls` | 30 checks that Postgres refuses what the UI hides — run as the **non-superuser** role, every check rolled back |
+| `verify:rls` | 37 checks that Postgres refuses what the UI hides — run as the **non-superuser** role, every check rolled back |
 | `verify:http` | Routes, catalogue filters, price visibility, the RBAC route matrix, and price redaction in the raw RSC payload |
 | `verify:auth` | Real scrypt sign-in, cookie shape, account-enumeration timing, forged cookies, and Server Actions POSTed directly with the UI bypassed |
 

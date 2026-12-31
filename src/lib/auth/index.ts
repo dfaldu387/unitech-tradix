@@ -54,14 +54,26 @@ export async function getActor(): Promise<Actor> {
         full_name: string | null;
         role: Role;
         is_active: boolean;
+        password_changed_at: Date | string | null;
       }>(
-        `select id, email, full_name, role, is_active
+        `select id, email, full_name, role, is_active, password_changed_at
            from user_roles
           where id = $1`,
         [session.sub],
       );
 
-      if (row?.is_active) {
+      // A password change ends every session issued before it. Cookies are
+      // stateless and signed, so there is nothing to delete; comparing the
+      // token's issue time against this column achieves the same thing. The
+      // seconds are truncated because `iat` is whole seconds and the column
+      // is not — without that, the very cookie issued by a password change
+      // would be a fraction of a second too old and log the user straight out.
+      const changedAt = row?.password_changed_at
+        ? Math.floor(new Date(row.password_changed_at).getTime() / 1000)
+        : 0;
+      const staleAfterPasswordChange = changedAt > session.iat;
+
+      if (row?.is_active && !staleAfterPasswordChange) {
         return {
           userId: row.id,
           email: row.email,

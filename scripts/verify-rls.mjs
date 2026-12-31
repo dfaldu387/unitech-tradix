@@ -155,6 +155,63 @@ for (const [label, sql] of [
   } catch { rec(label, true, 'blocked'); }
 }
 
+/* self-service profile ----------------------------------------------------
+ *
+ * user_roles_touch_login lets any signed-in user UPDATE their own row, and a
+ * policy chooses rows rather than columns. guard_self_user_update is what
+ * keeps "change your own name" from also meaning "make yourself the owner",
+ * so it is checked here rather than trusted.
+ */
+async function asUser(role, email, fn) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rows } = await c.query(
+      'select id from user_roles where email = $1', [email]);
+    if (!rows[0]) throw new Error(`seed user ${email} missing`);
+    await c.query(
+      `select set_config('app.user_role',$1,true),
+              set_config('app.user_email',$2,true),
+              set_config('app.user_id',$3,true)`,
+      [role, email, rows[0].id],
+    );
+    return await fn(c, rows[0].id);
+  } finally {
+    try { await c.query('ROLLBACK'); } catch {}
+    c.release();
+  }
+}
+
+async function selfUpdate(label, column, value, expect) {
+  try {
+    const r = await asUser('warehouse', 'store@unitechtradex.com', (c, id) =>
+      c.query(`update user_roles set ${column} = $1 where id = $2`, [value, id]));
+    const n = r.rowCount ?? 0;
+    const ok = expect === 'allowed' ? n === 1 : n === 0;
+    rec(label, ok, `${n} row(s) affected`);
+  } catch (e) {
+    rec(label, expect === 'denied', `blocked: ${e.message.slice(0, 50)}`);
+  }
+}
+
+await selfUpdate('warehouse may rename itself',            'full_name', 'Renamed', 'allowed');
+await selfUpdate('warehouse may change its own email',     'email', 'new-store@unitechtradex.com', 'allowed');
+await selfUpdate('warehouse may change its own password',  'password_hash', 'scrypt$1$1$1$a$b', 'allowed');
+await selfUpdate('warehouse may NOT promote itself',       'role', 'owner', 'denied');
+await selfUpdate('warehouse may NOT reactivate itself',    'is_active', false, 'denied');
+
+try {
+  const r = await asUser('warehouse', 'store@unitechtradex.com', (c) =>
+    c.query("update user_roles set full_name = 'Hijacked' where email = 'owner@unitechtradex.com'"));
+  rec('warehouse may NOT edit another account', (r.rowCount ?? 0) === 0, `${r.rowCount ?? 0} row(s)`);
+} catch (e) { rec('warehouse may NOT edit another account', true, `blocked: ${e.message.slice(0, 40)}`); }
+
+try {
+  const r = await asUser('owner', 'owner@unitechtradex.com', (c) =>
+    c.query("update user_roles set full_name = 'Set by owner' where email = 'store@unitechtradex.com'"));
+  rec('owner may edit another account', (r.rowCount ?? 0) === 1, `${r.rowCount ?? 0} row(s)`);
+} catch (e) { rec('owner may edit another account', false, e.message.slice(0, 50)); }
+
 /* drafts ----------------------------------------------------------------- */
 await asRole('owner', async (c) => {
   await c.query("update products set is_published=false where slug='unitech-tig-er316l-2-00mm'");

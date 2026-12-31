@@ -21,7 +21,7 @@ export default async function UsersPage() {
     <>
       <PageHeader
         title="Staff & Roles"
-        description="Who can do what inside the portal. Changes apply in the interface and in the database’s row-level security at the same time."
+        description="Who can do what inside the portal. Changes apply in the interface and in the database’s row-level security at the same time. Your own name, email and password live under Your Profile."
       />
 
       <UsersTable users={users} currentUserId={actor.userId} />
@@ -42,6 +42,9 @@ export default async function UsersPage() {
                   </code>
                   , which sets a password and prints it once. New accounts start as a{' '}
                   <strong>Buyer</strong>; promote them to Sales, Warehouse or Owner above.
+                  Once the account exists, use <strong>Edit</strong> on its row to correct
+                  the name or email, or to set a new password when someone is locked out —
+                  the command line is only needed to bring an account into being.
                 </>
               ) : (
                 <>

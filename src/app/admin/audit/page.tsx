@@ -45,7 +45,19 @@ function describe(action: string) {
     }
   }
 
-  if (action.startsWith('user.')) return { label: 'Role / access', tone: 'warning' as const };
+  // user.role+active.update, user.name+email.update, user.password.update …
+  if (action.startsWith('user.')) {
+    const parts = action.split('.')[1]?.split('+') ?? [];
+    const words = parts
+      .map((p) => ({
+        role: 'Role', active: 'Access', name: 'Name', email: 'Email', password: 'Password',
+      }[p] ?? p))
+      .filter(Boolean);
+    return {
+      label: words.length ? `${words.join(' + ')} changed` : 'Account',
+      tone: 'warning' as const,
+    };
+  }
   if (action.startsWith('settings')) return { label: 'Settings', tone: 'info' as const };
   if (action.includes('import')) return { label: 'Bulk import', tone: 'info' as const };
   return { label: action.replace(/\./g, ' '), tone: 'neutral' as const };

@@ -70,6 +70,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     ...(can(actor.role, 'audit.view')
       ? ([{ href: '/admin/audit', label: 'Audit Log', icon: 'audit' }] as NavItem[])
       : []),
+    ...(can(actor.role, 'profile.manage')
+      ? ([{ href: '/admin/profile', label: 'Your Profile', icon: 'profile' }] as NavItem[])
+      : []),
   ];
 
   return (
@@ -88,7 +91,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
 
         <div className="border-t border-white/5 p-3">
-          <div className="mb-2 flex items-center gap-2.5 rounded-md px-3 py-2">
+          {/* The person's own name is the most natural way in to their account. */}
+          <Link
+            href="/admin/profile"
+            className="mb-2 flex items-center gap-2.5 rounded-md px-3 py-2 transition-colors hover:bg-white/5"
+          >
             <span
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${ROLE_TONE[actor.role]}`}
             >
@@ -103,7 +110,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 {actor.simulated && ' · simulated'}
               </p>
             </div>
-          </div>
+          </Link>
           <Link
             href="/"
             className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-steel-400 transition-colors hover:bg-white/5 hover:text-steel-100"

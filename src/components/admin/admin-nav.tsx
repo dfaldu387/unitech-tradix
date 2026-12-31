@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  BarChart3, FileSearch, MessageSquare, Package, Settings, Users, Warehouse,
+  BarChart3, FileSearch, MessageSquare, Package, Settings, UserCircle, Users, Warehouse,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -24,6 +24,7 @@ const ICONS = {
   users: Users,
   settings: Settings,
   audit: FileSearch,
+  profile: UserCircle,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof ICONS;

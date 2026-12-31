@@ -816,12 +816,19 @@ export async function getUsers(actor: DbActor = SYSTEM): Promise<UserRecord[]> {
 export async function updateUser(
   actor: DbActor,
   id: string,
-  patch: { role?: Role; is_active?: boolean; full_name?: string },
+  patch: {
+    role?: Role;
+    is_active?: boolean;
+    full_name?: string | null;
+    email?: string;
+    password_hash?: string;
+    password_changed_at?: Date;
+  },
 ): Promise<UserRecord> {
   if (isDbConfigured) {
-    const cols = (['role', 'is_active', 'full_name'] as const).filter(
-      (c) => patch[c] !== undefined,
-    );
+    const cols = ([
+      'role', 'is_active', 'full_name', 'email', 'password_hash', 'password_changed_at',
+    ] as const).filter((c) => patch[c] !== undefined);
     if (cols.length === 0) throw new Error('Nothing to update.');
     const sets = cols
       .map((c, i) => (c === 'role' ? `role = $${i + 1}::user_role` : `${c} = $${i + 1}`))
@@ -866,6 +873,25 @@ export async function findUserForLogin(email: string): Promise<
        from user_roles where lower(email) = lower($1)`,
     [email],
   );
+}
+
+/**
+ * The caller's own password hash, for verifying a current password before a
+ * profile change. Row-level security limits this to the caller's own row (or
+ * any row, for the owner) — it is never reachable for someone else's account
+ * from a staff session.
+ */
+export async function getPasswordHash(
+  actor: DbActor,
+  id: string,
+): Promise<string | null | undefined> {
+  if (!isDbConfigured) return undefined;
+  const row = await queryOneAs<{ password_hash: string | null }>(
+    actor,
+    'select password_hash from user_roles where id = $1',
+    [id],
+  );
+  return row ? row.password_hash : undefined;
 }
 
 export async function recordLogin(userId: string, email: string): Promise<void> {
